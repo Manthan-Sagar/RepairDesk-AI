@@ -35,12 +35,10 @@ with st.sidebar:
     st.divider()
     st.write("Tomorrow · " + store.day.strftime("%d %b %Y"))
     st.caption("Mock customers · Text calls")
-    offline = st.toggle("Offline extraction", value=True)
-    if not offline and not os.getenv("OPENCODE_API_KEY"):
-        st.warning("Add OPENCODE_API_KEY to .env or use offline extraction.")
-        st.stop()
-    if not offline:
-        st.write("DeepSeek Flash")
+    options = [p for p in ["Gemini", "OpenCode"] if os.getenv(p.upper() + "_API_KEY")]
+    provider = st.selectbox("Extraction", options + ["Offline"],
+                            index=0 if "Gemini" in options else len(options))
+    offline = provider == "Offline"
     st.write(store.engine.dialect.name + (" + Atlas" if store.atlas else " + mock MongoDB"))
     if store.warning:
         st.warning(store.warning)
@@ -79,11 +77,11 @@ if page == "Overview":
     if st.button(f"Simulate pending calls ({len(pending)})", type="primary", disabled=not pending):
         bar = st.progress(0)
         for i, (r, pair) in enumerate(pending):
-            call(store, r["id"], *pair, offline=offline)
+            call(store, r["id"], *pair, offline=offline, provider=provider)
             bar.progress((i+1)/len(pending))
         st.rerun()
     st.dataframe([{k.title(): r[k] for k in ("name", "status", "slot", "technician")}
-                  for r in rows], hide_index=True, use_container_width=True, height=535)
+                  for r in rows], hide_index=True, width="stretch", height=535)
 elif page == "Call simulator":
     left, right = st.columns([1, 1.1], gap="large")
     with left:
@@ -99,7 +97,7 @@ elif page == "Call simulator":
             reply = st.text_area("Customer reply", placeholder="Fridge leaking, City Mall, 2 to 4")
             st.caption("Problem, landmark, slot  ·  " + " / ".join(SLOTS))
             if st.form_submit_button("Submit response", type="primary"):
-                doc = call(store, person["id"], key, reply, offline=offline)
+                doc = call(store, person["id"], key, reply, offline=offline, provider=provider)
                 st.session_state.last = (person["name"], doc)
                 st.rerun()
     with right:

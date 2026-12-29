@@ -153,7 +153,10 @@ class Store:
                 available = [(t, s) for s in SLOTS for t in range(3) if (t, s) not in occupied]
                 tech = old.tech if target == old.slot else next(
                     (t for t, s in available if s == target), None)
-                if tech is None:
+                if tech is None and state["previous"].get("status") == "clarify":
+                    status, reason = "human", "Requested slot still unavailable. Dispatcher review required."
+                    detail["requires_human"] = True
+                elif tech is None:
                     choices = list(dict.fromkeys(s for t, s in available))
                     status, reason = "clarify", "Slot full. Available: " + ", ".join(choices)
                 else:

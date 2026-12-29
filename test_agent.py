@@ -7,10 +7,15 @@ from agent import call, Details, answer
 from storage import Store, Booking, SLOTS
 
 
+@pytest.fixture(autouse=True)
+def disable_tracing(monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+
+
 @pytest.fixture
 def store(monkeypatch):
     monkeypatch.delenv("OPENCODE_API_KEY", raising=False)
-    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     return Store("sqlite://", "")
 
 
@@ -69,3 +74,26 @@ def test_training():
     assert len(rows) == 10
     for row in rows:
         Details.model_validate(json.loads(row)["output"])
+
+
+@pytest.mark.parametrize("provider", ["OpenCode", "Gemini"])
+def test_provider_chain(store, monkeypatch, provider):
+    import agent
+    from langchain_core.runnables import RunnableLambda
+
+    def simulated_model(**kwargs):
+        assert kwargs["api_key"] == "test-token"
+        assert ("googleapis" in kwargs["base_url"]) == (provider == "Gemini")
+        return RunnableLambda(lambda prompt: Details(
+            intent="confirm", appliance="fan", problem="noise", landmark="Park",
+            language="hinglish", preferred_slot=SLOTS[0]).model_dump_json())
+
+    monkeypatch.setenv(provider.upper() + "_API_KEY", "test-token")
+    monkeypatch.setattr(agent, "ChatOpenAI", simulated_model)
+    agent.extractor.cache_clear()
+    try:
+        result = run(store, "1", "Fan noisy hai, Park ke paas, 9 se 11")
+        assert result["status"] == "confirmed"
+        assert result["detail"]["language"] == "hinglish"
+    finally:
+        agent.extractor.cache_clear()

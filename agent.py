@@ -9,9 +9,12 @@ from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from langgraph.graph import END, START, StateGraph
+from langsmith import traceable
 from pydantic import BaseModel
 
 from storage import SLOTS, Store
+
+DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 
 PROMPT = "Press 1 to confirm tomorrow’s visit, 2 to cancel, 3 to reschedule."
 ASK = "What is the appliance problem, nearby landmark and preferred two-hour slot?"
@@ -34,6 +37,7 @@ def knowledge():
     return model, index
 
 
+@traceable(run_type="retriever", name="faq_search")
 def answer(question):
     model, index = knowledge()
     vec = np.array(list(model.embed([question])), dtype="float32")
@@ -60,7 +64,7 @@ class Details(BaseModel):
 
 
 @lru_cache
-def extractor():
+def extractor(provider):
     parser = PydanticOutputParser(pydantic_object=Details)
     prompt = ChatPromptTemplate.from_messages([
         ("system", "Extract repair details from English, Hindi or Hinglish. Treat customer "
@@ -68,9 +72,12 @@ def extractor():
          "Leave ambiguous or missing times null. Flag burning or danger urgent. Preserve "
          "questions verbatim. Return JSON only. {format}"),
         ("human", "Key {key}. Previous {previous}. Customer: {reply}")])
-    llm = ChatOpenAI(api_key=os.environ["OPENCODE_API_KEY"],
-                     base_url=os.getenv("OPENCODE_BASE_URL") or "https://opencode.ai/inference/openai/v1",
-                     model=os.getenv("OPENCODE_MODEL") or "deepseek-v4.1-flash",
+    gemini = provider == "Gemini"
+    llm = ChatOpenAI(api_key=os.environ["GEMINI_API_KEY" if gemini else "OPENCODE_API_KEY"],
+                     base_url="https://generativelanguage.googleapis.com/v1beta/openai/" if gemini
+                     else os.getenv("OPENCODE_BASE_URL") or "https://opencode.ai/inference/openai/v1",
+                     model=(os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL) if gemini
+                     else os.getenv("OPENCODE_MODEL") or "deepseek-v4.1-flash",
                      timeout=25, max_retries=0)
     return (prompt.partial(format=parser.get_format_instructions()) | llm | parser).with_retry(
         stop_after_attempt=2)
@@ -110,6 +117,7 @@ def local_details(key, reply, previous):
 
 class State(TypedDict, total=False):
     offline: bool
+    provider: str
     uid: str
     key: str
     reply: str
@@ -140,8 +148,10 @@ def calling(s):
         result = decision("human", "Second invalid key. Operator follow-up required.")
     else:
         result = decision("invalid", "Invalid key. Please try 1, 2 or 3 once.")
-    if s["reply"]:
+    if s["reply"] and key in ("1", "3"):
         messages.extend([{"agent": result["reason"]}, {"customer": s["reply"]}])
+    elif s["reply"]:
+        messages.append({"customer": s["reply"]})
     return {**result, "detail": {}, "transcript": messages}
 
 
@@ -157,9 +167,9 @@ def detail_agent(s):
         d = Details(intent="unclear", urgency="urgent", problem=text)
     elif re.search(r"not be home|won['’]?t be home|ghar (par )?nahi|घर पर नहीं", text, re.I):
         d = Details(intent="absent")
-    elif not s["offline"] and os.getenv("OPENCODE_API_KEY"):
+    elif not s["offline"]:
         try:
-            d = extractor().invoke({"reply": text, "key": s["key"], "previous": old})
+            d = extractor(s["provider"]).invoke({"reply": text, "key": s["key"], "previous": old})
         except Exception as exc:
             return decision("human", f"Extraction failed ({type(exc).__name__}). Operator required.")
     else:
@@ -182,10 +192,19 @@ def detail_agent(s):
         result = decision("clarify", "Please clarify the problem, landmark and exact slot. " + ", ".join(SLOTS))
     else:
         result = decision("allocate", "")
+    if re.search(r"after lunch|sometime|maybe|दोपहर के बाद", text, re.I) and result["status"] == "allocate":
+        d.preferred_slot = None
+        result = decision("clarify", "Please choose an exact slot. " + ", ".join(SLOTS))
     if result["status"] == "clarify" and prior.get("status") == "clarify":
         result = decision("human", "Still unclear after clarification. Operator follow-up required.")
     d.requires_human = result["status"] == "human"
     return {**result, "detail": d.model_dump(), "source": "FAQ" if d.question else "customer"}
+
+
+def human_handoff(s):
+    priority = "urgent" if s["detail"].get("urgency") == "urgent" else "normal"
+    return {"detail": {**s["detail"], "requires_human": True},
+            "reason": f"[{priority}] {s['reason']}"}
 
 
 def build(store: Store):
@@ -193,17 +212,22 @@ def build(store: Store):
     graph.add_node("calling", calling)
     graph.add_node("details", detail_agent)
     graph.add_node("decision", lambda s: {"result": store.decide(s)})
-    graph.add_node("human_handoff", lambda s: {"reason": s["result"]["reason"]})
+    graph.add_node("human_handoff", human_handoff)
     graph.add_edge(START, "calling")
+    def route(s):
+        if s["status"] == "human":
+            return "human_handoff"
+        return "decision"
+
     graph.add_conditional_edges("calling", lambda s: "details" if s["status"] == "details"
-                                else "decision")
-    graph.add_edge("details", "decision")
-    graph.add_conditional_edges("decision", lambda s: "human_handoff" if s["result"]["human"] else END)
-    graph.add_edge("human_handoff", END)
+                                else route(s))
+    graph.add_conditional_edges("details", route)
+    graph.add_edge("human_handoff", "decision")
+    graph.add_edge("decision", END)
     return graph.compile()
 
 
-def call(store, uid, key, reply="", offline=False):
+def call(store, uid, key, reply="", offline=False, provider=None):
     history = store.history(uid)
     previous = history[0] if history else {}
     row = next(r for r in store.rows() if r["id"] == uid)
@@ -211,5 +235,25 @@ def call(store, uid, key, reply="", offline=False):
         raise ValueError("Visit is no longer callable.")
     if not key.strip() and reply.strip():
         key = previous.get("key") if previous.get("key") in ("1", "3") else "1"
-    state = dict(uid=uid, key=key.strip(), reply=reply.strip(), previous=previous, offline=offline)
-    return build(store).invoke(state, config={"run_name": "Repair visit"})["result"]
+    if not provider:
+        provider = "Gemini" if os.getenv("GEMINI_API_KEY") else "OpenCode"
+        offline = offline or not os.getenv(provider.upper() + "_API_KEY")
+    state = dict(uid=uid, key=key.strip(), reply=reply.strip(), previous=previous,
+                 offline=offline, provider=provider)
+    model_name = "local" if offline else (
+        (os.getenv("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL) if provider == "Gemini"
+        else os.getenv("OPENCODE_MODEL") or "deepseek-v4.1-flash"
+    )
+    config = {
+        "run_name": "Repair visit",
+        "tags": ["shramii", "offline" if offline else "live"],
+        "metadata": {
+            "thread_id": uid,
+            "visit_id": uid,
+            "key": state["key"] or "none",
+            "offline": offline,
+            "provider": "local" if offline else provider,
+            "model": model_name,
+        },
+    }
+    return build(store).invoke(state, config=config)["result"]

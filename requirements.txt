@@ -1,0 +1,15 @@
+langgraph>=1,<2
+langchain>=1,<2
+langchain-openai>=1,<2
+langsmith>=0.4,<1
+pydantic>=2,<3
+python-dotenv
+streamlit>=1.45,<2
+SQLAlchemy>=2,<3
+psycopg[binary]>=3.2
+pymongo>=4.10,<5
+faiss-cpu
+numpy
+fastembed
+pytest
+mongomock

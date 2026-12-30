@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120" role="img" aria-labelledby="title desc">
+<title id="title">Repair appointments · LangGraph workflow</title>
+<desc id="desc">Calling routes to details, human handoff or decision. Details can escalate to human handoff. All paths reach the decision node, which saves the result and ends the turn.</desc>
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#266760"/></marker></defs>
+<rect width="1600" height="1120" fill="#f7faf9"/>
+<g font-family="Segoe UI, Arial, sans-serif">
+<text x="60" y="54" font-size="18" fill="#096e65" font-weight="700" text-anchor="start">LANGGRAPH   /   REPAIR OPERATIONS</text>
+<text x="60" y="109" font-size="43" fill="#103d3b" font-weight="700" text-anchor="start">How a repair call becomes a scheduling decision</text>
+<text x="60" y="149" font-size="23" fill="#425f64" font-weight="400" text-anchor="start">Each turn starts with the customer’s reply and the previous call record. A follow-up starts a new turn.</text>
+<rect x="690" y="185" width="220" height="48" rx="24" fill="#103d3b" stroke="#103d3b" stroke-width="2"/>
+<text x="800" y="217" font-size="21" fill="white" font-weight="700" text-anchor="middle">START</text>
+<path d="M800 234 V270" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<rect x="505" y="272" width="590" height="110" rx="18" fill="white" stroke="#9ecbc1" stroke-width="2"/>
+<text x="800" y="314" font-size="29" fill="#103d3b" font-weight="700" text-anchor="middle">Calling agent</text>
+<text x="800" y="353" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Record the keypad choice or no answer.</text>
+<path d="M800 383 V459" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<text x="822" y="428" font-size="21" fill="#096e65" font-weight="600" text-anchor="start">1  Confirm   /   3  Reschedule</text>
+<rect x="505" y="461" width="590" height="204" rx="18" fill="white" stroke="#9ecbc1" stroke-width="2"/>
+<text x="800" y="503" font-size="29" fill="#103d3b" font-weight="700" text-anchor="middle">Detail agent</text>
+<text x="800" y="542" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Extract the problem, landmark and preferred time.</text>
+<text x="800" y="573" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Validate the reply as structured JSON.</text>
+<rect x="527" y="595" width="546" height="50" rx="10" fill="#e3f3ee" stroke="#e3f3ee" stroke-width="2"/>
+<text x="800" y="627" font-size="20" fill="#096e65" font-weight="600" text-anchor="middle">LangChain + Gemini   •   FAISS for FAQ and prices</text>
+<path d="M505 327 H355 V859 H503" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<text x="200" y="502" font-size="24" fill="#103d3b" font-weight="700" text-anchor="middle">Direct to decision</text>
+<text x="200" y="545" font-size="22" fill="#324e54" font-weight="400" text-anchor="middle">2  Cancel</text>
+<text x="200" y="579" font-size="22" fill="#324e54" font-weight="400" text-anchor="middle">No answer</text>
+<text x="200" y="613" font-size="22" fill="#324e54" font-weight="400" text-anchor="middle">First invalid key</text>
+<path d="M1095 327 H1340 V420" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<text x="1340" y="299" font-size="21" fill="#9e4818" font-weight="600" text-anchor="middle">Second invalid key</text>
+<rect x="1140" y="422" width="400" height="243" rx="18" fill="#fff1e7" stroke="#edbc96" stroke-width="2"/>
+<text x="1340" y="468" font-size="27" fill="#9e4818" font-weight="700" text-anchor="middle">Human handoff</text>
+<text x="1340" y="613" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Flag for review and set</text>
+<text x="1340" y="641" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">urgent or normal priority.</text>
+<path d="M1095 550 H1138" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<text x="1340" y="505" text-anchor="middle" font-size="18" font-weight="700" fill="#9e4818">FROM THE DETAIL AGENT</text>
+<text x="1340" y="534" font-size="20" fill="#9e4818" font-weight="600" text-anchor="middle">Urgent issue, unknown answer,</text>
+<text x="1340" y="562" font-size="20" fill="#9e4818" font-weight="600" text-anchor="middle">failed extraction or unresolved reply</text>
+<path d="M1340 666 V797 H1097" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<text x="1360" y="737" font-size="20" fill="#096e65" font-weight="600" text-anchor="start">Save flag</text>
+<path d="M800 666 V749" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<text x="780" y="700" font-size="20" fill="#096e65" font-weight="600" text-anchor="end">Other outcomes, including</text>
+<text x="780" y="728" font-size="20" fill="#096e65" font-weight="600" text-anchor="end">clarification and opt-out</text>
+<rect x="505" y="751" width="590" height="192" rx="18" fill="white" stroke="#9ecbc1" stroke-width="2"/>
+<text x="800" y="793" font-size="29" fill="#103d3b" font-weight="700" text-anchor="middle">Decision agent</text>
+<text x="800" y="832" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Confirm, move, release or hold the booking.</text>
+<text x="800" y="863" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Offer alternatives when a slot is full.</text>
+<text x="800" y="894" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Fill vacancies from the waiting list.</text>
+<text x="800" y="925" font-size="21" fill="#324e54" font-weight="400" text-anchor="middle">Save the outcome and a one-line reason.</text>
+<path d="M800 944 V997" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round"  marker-end="url(#arrow)"/>
+<rect x="690" y="999" width="220" height="48" rx="24" fill="#103d3b" stroke="#103d3b" stroke-width="2"/>
+<text x="800" y="1031" font-size="21" fill="white" font-weight="700" text-anchor="middle">END</text>
+<rect x="54" y="945" width="390" height="124" rx="18" fill="#eaf1f7" stroke="#c2d6e0" stroke-width="2"/>
+<text x="249" y="984" font-size="25" fill="#103d3b" font-weight="700" text-anchor="middle">PostgreSQL</text>
+<text x="249" y="1019" font-size="20" fill="#324e54" font-weight="400" text-anchor="middle">Schedule, waiting list, responses</text>
+<text x="249" y="1048" font-size="20" fill="#324e54" font-weight="400" text-anchor="middle">and pending Atlas writes</text>
+<rect x="1156" y="945" width="390" height="124" rx="18" fill="#eaf1f7" stroke="#c2d6e0" stroke-width="2"/>
+<text x="1351" y="984" font-size="25" fill="#103d3b" font-weight="700" text-anchor="middle">MongoDB Atlas</text>
+<text x="1351" y="1019" font-size="20" fill="#324e54" font-weight="400" text-anchor="middle">Transcripts, extracted JSON</text>
+<text x="1351" y="1048" font-size="20" fill="#324e54" font-weight="400" text-anchor="middle">and decision logs</text>
+<path d="M505 911 H249 V943" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+<path d="M1095 911 H1351 V943" fill="none" stroke="#266760" stroke-width="3" stroke-linejoin="round" stroke-dasharray="8 7" marker-end="url(#arrow)"/>
+<text x="249" y="898" font-size="19" fill="#096e65" font-weight="600" text-anchor="middle">1  Commit</text>
+<text x="1351" y="898" font-size="19" fill="#096e65" font-weight="600" text-anchor="middle">2  Sync</text>
+<text x="800" y="1091" font-size="19" fill="#506d70" font-weight="400" text-anchor="middle">LangSmith traces the graph when enabled.</text>
+</g></svg>
